@@ -1,0 +1,194 @@
+#include <iostream>
+#include <vector>
+
+const long long cI = 1000000000;
+
+struct Uzel {
+  Uzel* left = nullptr;
+  Uzel* right = nullptr;
+  Uzel* parent = nullptr;
+  long long val;
+  long long h;
+
+  explicit Uzel(long long val)
+      : left(nullptr), right(nullptr), parent(nullptr), val(val), h(1) {}
+
+  ~Uzel() {
+    delete left;
+    delete right;
+  }
+};
+
+struct DerevoPoiska {
+  Uzel* root;
+
+  DerevoPoiska() : root(nullptr) {}
+
+  ~DerevoPoiska() { delete root; }
+
+  static long long Visota(Uzel* n) {
+    if (n != nullptr) {
+      return n->h;
+    }
+    return 0;
+  }
+
+  static long long GetBalance(Uzel* n) {
+    if (n == nullptr) {
+      return 0;
+    }
+    return Visota(n->left) - Visota(n->right);
+  }
+
+  static void UpdateVisota(Uzel* n) {
+    if (n != nullptr) {
+      n->h = 1 + std::max(Visota(n->left), Visota(n->right));
+    }
+  }
+
+  void RightTurn(Uzel* n) {
+    Uzel* l = n->left;
+    if (l == nullptr) {
+      return;
+    }
+    n->left = l->right;
+    if (l->right != nullptr) {
+      l->right->parent = n;
+    }
+    l->parent = n->parent;
+    if (n->parent != nullptr) {
+      if (n == n->parent->left) {
+        n->parent->left = l;
+      } else {
+        n->parent->right = l;
+      }
+    } else {
+      root = l;
+    }
+    l->right = n;
+    n->parent = l;
+    UpdateVisota(n);
+    UpdateVisota(l);
+  }
+
+  void LeftTurn(Uzel* n) {
+    Uzel* r = n->right;
+    if (r == nullptr) {
+      return;
+    }
+    n->right = r->left;
+    if (r->left != nullptr) {
+      r->left->parent = n;
+    }
+    r->parent = n->parent;
+    if (n->parent != nullptr) {
+      if (n == n->parent->left) {
+        n->parent->left = r;
+      } else {
+        n->parent->right = r;
+      }
+    } else {
+      root = r;
+    }
+    r->left = n;
+    n->parent = r;
+    UpdateVisota(n);
+    UpdateVisota(r);
+  }
+
+  void BackProp(Uzel* n) {
+    while (n != nullptr) {
+      UpdateVisota(n);
+      long long b = GetBalance(n);
+      long long bl = GetBalance(n->left);
+      long long br = GetBalance(n->right);
+
+      if (b > 1 && bl >= 0) {
+        RightTurn(n);
+        n = n->parent;
+      } else if (b > 1 && bl < 0) {
+        LeftTurn(n->left);
+        RightTurn(n);
+        n = n->parent;
+      } else if (b < -1 && br <= 0) {
+        LeftTurn(n);
+        n = n->parent;
+      } else if (b < -1 && br > 0) {
+        RightTurn(n->right);
+        LeftTurn(n);
+        n = n->parent;
+      } else {
+        n = n->parent;
+      }
+    }
+  }
+
+  void Insert(long long x) {
+    if (root == nullptr) {
+      root = new Uzel(x);
+      return;
+    }
+    Uzel* curr = root;
+    Uzel* parent = nullptr;
+    while (curr != nullptr) {
+      parent = curr;
+      if (x == curr->val) {
+        return;
+      }
+      if (x < curr->val) {
+        curr = curr->left;
+      } else {
+        curr = curr->right;
+      }
+    }
+
+    Uzel* t = new Uzel(x);
+    t->parent = parent;
+    if (x < parent->val) {
+      parent->left = t;
+    } else {
+      parent->right = t;
+    }
+
+    BackProp(parent);
+  }
+
+  long long LowerBound(long long x, Uzel* n) {
+    if (n == nullptr) {
+      return -1;
+    }
+    if (n->val >= x) {
+      long long left_res = LowerBound(x, n->left);
+      if (left_res != -1) {
+        return left_res;
+      }
+      return n->val;
+    }
+    return LowerBound(x, n->right);
+  }
+
+  long long LowerBound(long long x) { return LowerBound(x, root); }
+};
+
+int main() {
+  std::ios_base::sync_with_stdio(false);
+  std::cin.tie(nullptr);
+  long long q;
+  std::cin >> q;
+  DerevoPoiska dp;
+  long long last_ans = 0;
+  for (long long i = 0; i < q; ++i) {
+    char p;
+    long long x;
+    std::cin >> p >> x;
+    if (p == '+') {
+      long long real_x = (x + last_ans) % cI;
+      dp.Insert(real_x);
+      last_ans = 0;
+    } else if (p == '?') {
+      last_ans = dp.LowerBound(x);
+      std::cout << last_ans << "\n";
+    }
+  }
+  return 0;
+}
