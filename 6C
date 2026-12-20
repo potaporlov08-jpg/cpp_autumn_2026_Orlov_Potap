@@ -1,0 +1,99 @@
+#include <iostream>
+#include <vector>
+
+const long long cH = 1000007;
+const long long cP = 10000019;
+const long long cA = 26;
+
+struct Table {
+  std::vector<std::vector<std::vector<long long>>> v;
+
+  Table(int q) : v(q) {}
+
+  static std::vector<long long> Perevod(std::string& s) {
+    std::vector<long long> ans;
+    std::vector<long long> check(cA, -1);
+    long long num = 0;
+    for (char c : s) {
+      int pos = c - 'a';
+      if (check[pos] == -1) {
+        num += 1;
+        check[pos] = num;
+      }
+      ans.push_back(check[pos]);
+    }
+    return ans;
+  }
+
+  static long long Hash(std::vector<long long>& vec) {
+    long long h = 0;
+    long long p = 1;
+    long long s = vec.size();
+    for (int i = 0; i < s; ++i) {
+      h = (h + (vec[i] * p)) % cH;
+      p = (p * cP) % cH;
+    }
+    return h;
+  }
+
+  static bool Compare(std::vector<long long>& v1, std::vector<long long> v2) {
+    long long s = v1.size();
+    if (v1.size() != v2.size()) {
+      return false;
+    }
+    bool f = true;
+    for (int i = 0; i < s; ++i) {
+      if (v1[i] != v2[i]) {
+        f = false;
+        break;
+      }
+    }
+    return f;
+  }
+
+  long long Find(std::vector<long long> vec) {
+    long long h = Hash(vec);
+    long long lhx = v[h].size();
+    long long f = -1;
+    for (int i = 0; i < lhx; i++) {
+      if (Compare(v[h][i], vec)) {
+        f = i;
+        break;
+      }
+    }
+    return f;
+  }
+
+  void Insert(std::vector<long long> vec) {
+    long long h = Hash(vec);
+    long long f = Find(vec);
+    if (f == -1) {
+      v[h].push_back(vec);
+    }
+  }
+};
+
+int main() {
+  long long q;
+  std::cin >> q;
+  Table t(cH);
+  for (int i = 0; i < q; ++i) {
+    char c;
+    std::string s;
+    std::cin >> c;
+    std::cin >> s;
+    std::vector<long long> vec;
+    vec = Table::Perevod(s);
+    if (c == '+') {
+      t.Insert(vec);
+    } else if (c == '?') {
+      long long k = t.Find(vec);
+      if (k == -1) {
+        std::cout << "NO" << "\n";
+      } else {
+        std::cout << "YES" << "\n";
+      }
+    }
+  }
+  return 0;
+}

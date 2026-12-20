@@ -1,0 +1,69 @@
+#include <iostream>
+#include <vector>
+
+const long long cH = 10000019;
+
+struct Table {
+  std::vector<std::vector<long long>> v;
+
+  Table(int q) : v(q) {}
+
+  long long static Hash(long long x) { return x % cH; }
+
+  long long Find(long long x) {
+    long long hx = Hash(x);
+    long long lhx = v[hx].size();
+    long long f = -1;
+    for (int i = 0; i < lhx; i++) {
+      if (v[hx][i] == x) {
+        f = i;
+        break;
+      }
+    }
+    return f;
+  }
+
+  void Insert(long long x) {
+    long long hx = Hash(x);
+    v[hx].push_back(x);
+  }
+
+  void Erase(long long x) {
+    long long hx = Hash(x);
+    long long f = Find(x);
+    if (f != -1) {
+      v[hx][f] = v[hx].back();
+      v[hx].pop_back();
+    }
+  }
+};
+
+int main() {
+  long long n;
+  std::cin >> n;
+  Table t(cH);
+  for (int i = 0; i < n; ++i) {
+    long long x;
+    std::cin >> x;
+    t.Insert(x);
+  }
+  long long m;
+  std::cin >> m;
+  std::vector<long long> ans;
+  long long ans_l = 0;
+  for (int i = 0; i < m; i++) {
+    long long y;
+    std::cin >> y;
+    long long f = t.Find(y);
+    if (f != -1) {
+      ans.push_back(y);
+      ans_l += 1;
+      t.Erase(y);
+    }
+  }
+  std::cout << ans_l << "\n";
+  for (int i = 0; i < ans_l; i++) {
+    std::cout << ans[i] << " ";
+  }
+  return 0;
+}

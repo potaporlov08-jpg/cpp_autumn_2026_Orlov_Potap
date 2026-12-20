@@ -1,0 +1,67 @@
+#include <iostream>
+#include <vector>
+
+const long long cH = 4001;
+
+struct TableVershini {
+  std::pair<long long, long long> centr;
+  std::vector<std::vector<std::pair<long long, long long>>> v;
+  long long ans = 0;
+
+  TableVershini(int q, std::pair<long long, long long> centr)
+      : centr(centr), v(q) {}
+
+  long long Dist(std::pair<long long, long long> p1) const {
+    return (p1.first - centr.first) * (p1.first - centr.first) +
+           (p1.second - centr.second) * (p1.second - centr.second);
+  }
+
+  long long static Hash(long long x) { return x % cH; }
+
+  void Insert(std::pair<long long, long long> p) {
+    long long d = Dist(p);
+    long long h = Hash(d);
+    long long s = v[h].size();
+    bool f = false;
+    for (int i = 0; i < s; ++i) {
+      if (v[h][i].first == d) {
+        f = true;
+        ans += v[h][i].second;
+        v[h][i].second += 1;
+        break;
+      }
+    }
+    if (!f) {
+      v[h].push_back({d, 1});
+    }
+  }
+};
+
+int main() {
+  long long n;
+  long long t;
+  std::cin >> n >> t;
+  if (t == 1) {
+    long long ans = 0;
+    std::vector<std::pair<long long, long long>> v;
+    for (int i = 0; i < n; ++i) {
+      std::pair<long long, long long> p;
+      std::cin >> p.first;
+      std::cin >> p.second;
+      v.push_back(p);
+    }
+    for (int i = 0; i < n; ++i) {
+      TableVershini t(cH, v[i]);
+      for (int j = 0; j < n; ++j) {
+        if (j != i) {
+          t.Insert(v[j]);
+        }
+      }
+      ans += t.ans;
+    }
+    std::cout << ans;
+  } else if (t == 2) {
+    std::cout << 0;
+  }
+  return 0;
+}
