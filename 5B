@@ -1,0 +1,368 @@
+
+#include <iostream>
+#include <string>
+#include <vector>
+
+const long long cT = 2;
+
+struct Uzel {
+  std::vector<long long> keys;
+  std::vector<Uzel*> children;
+  long long sz;
+  bool leaf;
+
+  explicit Uzel(bool leaf) : sz(0), leaf(leaf) {}
+
+  ~Uzel() {
+    for (Uzel* child : children) {
+      delete child;
+    }
+  }
+};
+
+struct BDerevo {
+  Uzel* root;
+
+  BDerevo() : root(nullptr) {}
+
+  ~BDerevo() { delete root; }
+
+  static long long Razmer(Uzel* n) {
+    if (n != nullptr) {
+      return n->sz;
+    }
+    return 0;
+  }
+
+  static void UpdateNode(Uzel* n) {
+    if (n == nullptr) {
+      return;
+    }
+    n->sz = static_cast<long long>(n->keys.size());
+    for (Uzel* child : n->children) {
+      n->sz += Razmer(child);
+    }
+  }
+
+  static long long FindIndex(Uzel* n, long long x) {
+    long long i = 0;
+    while (i < static_cast<long long>(n->keys.size()) && n->keys[i] < x) {
+      i += 1;
+    }
+    return i;
+  }
+
+  bool Find(long long x) const {
+    Uzel* curr = root;
+    while (curr != nullptr) {
+      long long i = FindIndex(curr, x);
+      if (i < static_cast<long long>(curr->keys.size()) && curr->keys[i] == x) {
+        return true;
+      }
+      if (curr->leaf) {
+        return false;
+      }
+      curr = curr->children[i];
+    }
+    return false;
+  }
+
+  void static SplitChild(Uzel* parent, long long i) {
+    Uzel* y = parent->children[i];
+    Uzel* z = new Uzel(y->leaf);
+    long long middle_key = y->keys[cT - 1];
+    z->keys.push_back(y->keys[cT]);
+    y->keys.resize(cT - 1);
+    if (!y->leaf) {
+      z->children.push_back(y->children[cT]);
+      z->children.push_back(y->children[cT + 1]);
+      y->children.resize(cT);
+    }
+    parent->keys.insert(parent->keys.begin() + i, middle_key);
+    parent->children.insert(parent->children.begin() + i + 1, z);
+    UpdateNode(y);
+    UpdateNode(z);
+    UpdateNode(parent);
+  }
+
+  void InsertNonFull(Uzel* n, long long x) {
+    long long i = FindIndex(n, x);
+    if (n->leaf) {
+      n->keys.insert(n->keys.begin() + i, x);
+      UpdateNode(n);
+      return;
+    }
+    if (static_cast<long long>(n->children[i]->keys.size()) == 2 * cT - 1) {
+      SplitChild(n, i);
+      if (x > n->keys[i]) {
+        i += 1;
+      }
+    }
+    InsertNonFull(n->children[i], x);
+    UpdateNode(n);
+  }
+
+  void Insert(long long x) {
+    if (Find(x)) {
+      return;
+    }
+    if (root == nullptr) {
+      root = new Uzel(true);
+      root->keys.push_back(x);
+      UpdateNode(root);
+      return;
+    }
+    if (static_cast<long long>(root->keys.size()) == 2 * cT - 1) {
+      Uzel* new_root = new Uzel(false);
+      new_root->children.push_back(root);
+      root = new_root;
+      SplitChild(root, 0);
+    }
+    InsertNonFull(root, x);
+    UpdateNode(root);
+  }
+
+  static long long GetMax(Uzel* n) {
+    while (!n->leaf) {
+      n = n->children.back();
+    }
+    return n->keys.back();
+  }
+
+  static long long GetMin(Uzel* n) {
+    while (!n->leaf) {
+      n = n->children[0];
+    }
+    return n->keys[0];
+  }
+
+  void static BorrowPrev(Uzel* parent, long long i) {
+    Uzel* child = parent->children[i];
+    Uzel* sibling = parent->children[i - 1];
+    child->keys.insert(child->keys.begin(), parent->keys[i - 1]);
+    parent->keys[i - 1] = sibling->keys.back();
+    sibling->keys.pop_back();
+    if (!child->leaf) {
+      child->children.insert(child->children.begin(), sibling->children.back());
+      sibling->children.pop_back();
+    }
+    UpdateNode(sibling);
+    UpdateNode(child);
+    UpdateNode(parent);
+  }
+
+  void static BorrowNext(Uzel* parent, long long i) {
+    Uzel* child = parent->children[i];
+    Uzel* sibling = parent->children[i + 1];
+    child->keys.push_back(parent->keys[i]);
+    parent->keys[i] = sibling->keys[0];
+    sibling->keys.erase(sibling->keys.begin());
+    if (!child->leaf) {
+      child->children.push_back(sibling->children[0]);
+      sibling->children.erase(sibling->children.begin());
+    }
+    UpdateNode(sibling);
+    UpdateNode(child);
+    UpdateNode(parent);
+  }
+
+  void static Merge(Uzel* parent, long long i) {
+    Uzel* left = parent->children[i];
+    Uzel* right = parent->children[i + 1];
+    left->keys.push_back(parent->keys[i]);
+    for (long long x : right->keys) {
+      left->keys.push_back(x);
+    }
+    for (Uzel* child : right->children) {
+      left->children.push_back(child);
+    }
+    right->children.clear();
+    parent->keys.erase(parent->keys.begin() + i);
+    parent->children.erase(parent->children.begin() + i + 1);
+    delete right;
+    UpdateNode(left);
+    UpdateNode(parent);
+  }
+
+  void EraseNode(Uzel* n, long long x) {
+    long long i = FindIndex(n, x);
+    if (i < static_cast<long long>(n->keys.size()) && n->keys[i] == x) {
+      if (n->leaf) {
+        n->keys.erase(n->keys.begin() + i);
+        UpdateNode(n);
+        return;
+      }
+      Uzel* left = n->children[i];
+      Uzel* right = n->children[i + 1];
+      if (static_cast<long long>(left->keys.size()) >= cT) {
+        long long pred = GetMax(left);
+        n->keys[i] = pred;
+        EraseNode(left, pred);
+      } else if (static_cast<long long>(right->keys.size()) >= cT) {
+        long long succ = GetMin(right);
+        n->keys[i] = succ;
+        EraseNode(right, succ);
+      } else {
+        Merge(n, i);
+        EraseNode(left, x);
+      }
+      UpdateNode(n);
+      return;
+    }
+    if (n->leaf) {
+      return;
+    }
+    if (static_cast<long long>(n->children[i]->keys.size()) == cT - 1) {
+      if (i > 0 &&
+          static_cast<long long>(n->children[i - 1]->keys.size()) >= cT) {
+        BorrowPrev(n, i);
+      } else if (i < static_cast<long long>(n->keys.size()) &&
+                 static_cast<long long>(n->children[i + 1]->keys.size()) >=
+                     cT) {
+        BorrowNext(n, i);
+      } else {
+        if (i < static_cast<long long>(n->keys.size())) {
+          Merge(n, i);
+        } else {
+          Merge(n, i - 1);
+          i -= 1;
+        }
+      }
+    }
+    EraseNode(n->children[i], x);
+    UpdateNode(n);
+  }
+
+  void Erase(long long x) {
+    if (!Find(x)) {
+      return;
+    }
+    EraseNode(root, x);
+    if (root->keys.empty()) {
+      Uzel* old_root = root;
+      if (root->leaf) {
+        root = nullptr;
+      } else {
+        root = root->children[0];
+        old_root->children.clear();
+      }
+      delete old_root;
+    }
+    UpdateNode(root);
+  }
+
+  bool Next(long long x, long long& ans) const {
+    Uzel* curr = root;
+    bool found = false;
+    while (curr != nullptr) {
+      long long i = 0;
+      while (i < static_cast<long long>(curr->keys.size()) &&
+             curr->keys[i] <= x) {
+        i += 1;
+      }
+      if (i < static_cast<long long>(curr->keys.size())) {
+        ans = curr->keys[i];
+        found = true;
+      }
+      if (curr->leaf) {
+        break;
+      }
+      curr = curr->children[i];
+    }
+
+    return found;
+  }
+
+  bool Prev(long long x, long long& ans) const {
+    Uzel* curr = root;
+    bool found = false;
+    while (curr != nullptr) {
+      long long i = FindIndex(curr, x);
+      if (i > 0) {
+        ans = curr->keys[i - 1];
+        found = true;
+      }
+      if (curr->leaf) {
+        break;
+      }
+      curr = curr->children[i];
+    }
+    return found;
+  }
+
+  bool Kth(long long k, long long& ans) const {
+    if (root == nullptr || k < 0 || k >= root->sz) {
+      return false;
+    }
+    Uzel* curr = root;
+    while (curr != nullptr) {
+      bool moved = false;
+      for (long long i = 0; i < static_cast<long long>(curr->keys.size());
+           ++i) {
+        long long left_size = 0;
+        if (!curr->leaf) {
+          left_size = Razmer(curr->children[i]);
+        }
+        if (k < left_size) {
+          curr = curr->children[i];
+          moved = true;
+          break;
+        }
+        k -= left_size;
+        if (k == 0) {
+          ans = curr->keys[i];
+          return true;
+        }
+        k -= 1;
+      }
+      if (!moved) {
+        if (curr->leaf) {
+          return false;
+        }
+        curr = curr->children.back();
+      }
+    }
+
+    return false;
+  }
+};
+
+int main() {
+  std::ios_base::sync_with_stdio(false);
+  std::cin.tie(nullptr);
+  BDerevo st;
+  std::string type;
+  while (std::cin >> type) {
+    long long x;
+    std::cin >> x;
+    if (type == "insert") {
+      st.Insert(x);
+    } else if (type == "delete") {
+      st.Erase(x);
+    } else if (type == "exists") {
+      std::cout << (st.Find(x) ? "true" : "false") << "\n";
+    } else if (type == "next") {
+      long long ans;
+      if (st.Next(x, ans)) {
+        std::cout << ans << "\n";
+      } else {
+        std::cout << "none" << "\n";
+      }
+    } else if (type == "prev") {
+      long long ans;
+      if (st.Prev(x, ans)) {
+        std::cout << ans << "\n";
+      } else {
+        std::cout << "none" << "\n";
+      }
+    } else if (type == "kth") {
+      long long ans;
+      if (st.Kth(x, ans)) {
+        std::cout << ans << "\n";
+      } else {
+        std::cout << "none" << "\n";
+      }
+    }
+  }
+  return 0;
+}
