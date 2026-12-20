@@ -1,0 +1,457 @@
+#include <iostream>
+#include <vector>
+
+struct NodeItem {
+  NodeItem* left = nullptr;
+  NodeItem* right = nullptr;
+  NodeItem* parent = nullptr;
+  long long score;
+  long long id;
+  long long h;
+  long long size;
+  long long lazy;
+  long long min_score;
+  long long max_score;
+
+  explicit NodeItem(long long s, long long i)
+      : left(nullptr),
+        right(nullptr),
+        parent(nullptr),
+        score(s),
+        id(i),
+        h(1),
+        size(1),
+        lazy(0),
+        min_score(s),
+        max_score(s) {}
+
+  ~NodeItem() {
+    delete left;
+    delete right;
+  }
+};
+
+struct DerevoPoiska {
+  NodeItem* root;
+  std::vector<long long>* moneti;
+
+  DerevoPoiska() : root(nullptr), moneti(nullptr) {}
+
+  ~DerevoPoiska() { delete root; }
+
+  void MonetiFix(std::vector<long long>* ptr) { moneti = ptr; }
+
+  static long long Visota(NodeItem* n) { return n == nullptr ? 0 : n->h; }
+
+  static long long GetSize(NodeItem* n) { return n == nullptr ? 0 : n->size; }
+
+  static long long GetBalance(NodeItem* n) {
+    if (n == nullptr) {
+      return 0;
+    }
+    return Visota(n->left) - Visota(n->right);
+  }
+
+  static void UpdateVisota(NodeItem* n) {
+    if (n == nullptr) {
+      return;
+    }
+
+    long long lh = Visota(n->left);
+    long long rh = Visota(n->right);
+
+    n->h = 1 + (lh > rh ? lh : rh);
+    n->size = 1 + GetSize(n->left) + GetSize(n->right);
+
+    n->min_score = n->score;
+    n->max_score = n->score;
+
+    if (n->left != nullptr) {
+      if (n->left->min_score < n->min_score) {
+        n->min_score = n->left->min_score;
+      }
+      if (n->left->max_score > n->max_score) {
+        n->max_score = n->left->max_score;
+      }
+    }
+
+    if (n->right != nullptr) {
+      if (n->right->min_score < n->min_score) {
+        n->min_score = n->right->min_score;
+      }
+      if (n->right->max_score > n->max_score) {
+        n->max_score = n->right->max_score;
+      }
+    }
+  }
+
+  void Apply(NodeItem* n, long long value) const {
+    if (n == nullptr || value == 0) {
+      return;
+    }
+
+    if (moneti != nullptr) {
+      (*moneti)[n->id] += value;
+    }
+    n->lazy += value;
+  }
+
+  void Push(NodeItem* n) const {
+    if (n == nullptr || n->lazy == 0) {
+      return;
+    }
+
+    Apply(n->left, n->lazy);
+    Apply(n->right, n->lazy);
+    n->lazy = 0;
+  }
+
+  void RightTurn(NodeItem* n) {
+    NodeItem* l = n->left;
+    if (l == nullptr) {
+      return;
+    }
+
+    Push(n);
+    Push(l);
+
+    n->left = l->right;
+    if (l->right != nullptr) {
+      l->right->parent = n;
+    }
+
+    l->parent = n->parent;
+    if (n->parent != nullptr) {
+      if (n == n->parent->left) {
+        n->parent->left = l;
+      } else {
+        n->parent->right = l;
+      }
+    } else {
+      root = l;
+    }
+
+    l->right = n;
+    n->parent = l;
+
+    UpdateVisota(n);
+    UpdateVisota(l);
+  }
+
+  void LeftTurn(NodeItem* n) {
+    NodeItem* r = n->right;
+    if (r == nullptr) {
+      return;
+    }
+
+    Push(n);
+    Push(r);
+
+    n->right = r->left;
+    if (r->left != nullptr) {
+      r->left->parent = n;
+    }
+
+    r->parent = n->parent;
+    if (n->parent != nullptr) {
+      if (n == n->parent->left) {
+        n->parent->left = r;
+      } else {
+        n->parent->right = r;
+      }
+    } else {
+      root = r;
+    }
+
+    r->left = n;
+    n->parent = r;
+
+    UpdateVisota(n);
+    UpdateVisota(r);
+  }
+
+  void BackProp(NodeItem* n) {
+    while (n != nullptr) {
+      UpdateVisota(n);
+
+      long long b = GetBalance(n);
+      long long bl = GetBalance(n->left);
+      long long br = GetBalance(n->right);
+
+      if (b > 1 && bl >= 0) {
+        RightTurn(n);
+        n = n->parent;
+      } else if (b > 1 && bl < 0) {
+        LeftTurn(n->left);
+        RightTurn(n);
+        n = n->parent;
+      } else if (b < -1 && br <= 0) {
+        LeftTurn(n);
+        n = n->parent;
+      } else if (b < -1 && br > 0) {
+        RightTurn(n->right);
+        LeftTurn(n);
+        n = n->parent;
+      } else {
+        n = n->parent;
+      }
+    }
+  }
+
+  static bool LessElem(long long s1, long long i1, long long s2, long long i2) {
+    return s1 < s2 || (s1 == s2 && i1 < i2);
+  }
+
+  void Insert(long long score, long long id) {
+    if (root == nullptr) {
+      root = new NodeItem(score, id);
+      return;
+    }
+
+    NodeItem* curr = root;
+    NodeItem* parent = nullptr;
+
+    while (curr != nullptr) {
+      Push(curr);
+      parent = curr;
+
+      if (curr->score == score && curr->id == id) {
+        return;
+      }
+
+      if (LessElem(score, id, curr->score, curr->id)) {
+        curr = curr->left;
+      } else {
+        curr = curr->right;
+      }
+    }
+
+    NodeItem* t = new NodeItem(score, id);
+    t->parent = parent;
+
+    if (LessElem(score, id, parent->score, parent->id)) {
+      parent->left = t;
+    } else {
+      parent->right = t;
+    }
+
+    BackProp(parent);
+  }
+
+  NodeItem* Find(long long score, long long id) const {
+    NodeItem* curr = root;
+
+    while (curr != nullptr) {
+      Push(curr);
+
+      if (curr->score == score && curr->id == id) {
+        return curr;
+      }
+
+      if (LessElem(score, id, curr->score, curr->id)) {
+        curr = curr->left;
+      } else {
+        curr = curr->right;
+      }
+    }
+
+    return nullptr;
+  }
+
+  NodeItem* MinValue(NodeItem* n) const {
+    NodeItem* current = n;
+
+    while (current->left != nullptr) {
+      Push(current);
+      current = current->left;
+    }
+
+    Push(current);
+    return current;
+  }
+
+  void Erase(long long score, long long id) {
+    NodeItem* node = Find(score, id);
+    if (node == nullptr) {
+      return;
+    }
+
+    Push(node);
+
+    if (node->left == nullptr || node->right == nullptr) {
+      NodeItem* child = node->left != nullptr ? node->left : node->right;
+      NodeItem* parent = node->parent;
+
+      if (child != nullptr) {
+        child->parent = parent;
+      }
+
+      if (parent == nullptr) {
+        root = child;
+      } else if (node == parent->left) {
+        parent->left = child;
+      } else {
+        parent->right = child;
+      }
+
+      node->left = nullptr;
+      node->right = nullptr;
+      delete node;
+
+      if (parent != nullptr) {
+        BackProp(parent);
+      }
+    } else {
+      NodeItem* s = MinValue(node->right);
+
+      node->score = s->score;
+      node->id = s->id;
+
+      NodeItem* parent = s->parent;
+      NodeItem* child = s->right;
+
+      if (child != nullptr) {
+        child->parent = parent;
+      }
+
+      if (s == parent->left) {
+        parent->left = child;
+      } else {
+        parent->right = child;
+      }
+
+      s->left = nullptr;
+      s->right = nullptr;
+      delete s;
+
+      BackProp(parent);
+    }
+  }
+
+  long long Count(long long s) const {
+    long long count = 0;
+    NodeItem* curr = root;
+
+    while (curr != nullptr) {
+      if (curr->score > s) {
+        count += 1 + GetSize(curr->right);
+        curr = curr->left;
+      } else {
+        curr = curr->right;
+      }
+    }
+
+    return count;
+  }
+
+  void AddSum(long long minscore, long long maxscore, long long value) {
+    if (minscore <= maxscore) {
+      AddSumOtr(root, minscore, maxscore, value);
+    }
+  }
+
+  void AddSumOtr(NodeItem* n, long long minscore, long long maxscore,
+                 long long value) {
+    if (n == nullptr || n->max_score < minscore || n->min_score > maxscore) {
+      return;
+    }
+
+    if (n->min_score >= minscore && n->max_score <= maxscore) {
+      Apply(n, value);
+      return;
+    }
+
+    Push(n);
+
+    if (n->score >= minscore && n->score <= maxscore && moneti != nullptr) {
+      (*moneti)[n->id] += value;
+    }
+
+    if (n->left != nullptr && n->left->max_score >= minscore &&
+        n->left->min_score <= maxscore) {
+      AddSumOtr(n->left, minscore, maxscore, value);
+    }
+
+    if (n->right != nullptr && n->right->max_score >= minscore &&
+        n->right->min_score <= maxscore) {
+      AddSumOtr(n->right, minscore, maxscore, value);
+    }
+  }
+
+  void CollectMoneti(NodeItem* n, std::vector<long long>& result) {
+    if (n == nullptr) {
+      return;
+    }
+
+    Push(n);
+    CollectMoneti(n->left, result);
+
+    if (moneti != nullptr) {
+      result[n->id] = (*moneti)[n->id];
+    }
+
+    CollectMoneti(n->right, result);
+  }
+};
+
+long long MyAbs(long long x) { return x < 0 ? -x : x; }
+
+int main() {
+  std::ios_base::sync_with_stdio(false);
+  std::cin.tie(nullptr);
+
+  long long n;
+  long long q;
+  if (!(std::cin >> n >> q)) {
+    return 0;
+  }
+
+  std::vector<long long> scores(n + 1, 0);
+  std::vector<long long> coins(n + 1, 0);
+
+  DerevoPoiska dp;
+  dp.MonetiFix(&coins);
+
+  for (long long i = 1; i <= n; ++i) {
+    dp.Insert(0, i);
+  }
+
+  for (long long k = 0; k < q; ++k) {
+    long long a;
+    long long p;
+    std::cin >> a >> p;
+
+    long long old_score = scores[a];
+    long long old_rank = dp.Count(old_score);
+
+    if (p == 0) {
+      continue;
+    }
+
+    dp.Erase(old_score, a);
+
+    long long new_score = old_score + p;
+
+    if (new_score > old_score) {
+      dp.AddSum(old_score, new_score - 1, 1);
+    } else {
+      dp.AddSum(new_score, old_score - 1, 1);
+    }
+
+    scores[a] = new_score;
+
+    dp.Insert(new_score, a);
+
+    long long new_rank = dp.Count(new_score);
+    coins[a] += MyAbs(old_rank - new_rank);
+  }
+
+  std::vector<long long> final_coins(n + 1, 0);
+  dp.CollectMoneti(dp.root, final_coins);
+
+  for (long long i = 1; i <= n; ++i) {
+    std::cout << final_coins[i] << '\n';
+  }
+
+  return 0;
+}
