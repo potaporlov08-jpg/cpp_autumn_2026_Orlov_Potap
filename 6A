@@ -1,0 +1,67 @@
+#include <iostream>
+#include <vector>
+
+const long long cH = 1000007;
+
+struct Table {
+  std::vector<std::vector<long long>> v;
+
+  Table(int q) : v(q) {}
+
+  long long static Hash(long long x) { return x % cH; }
+
+  long long Find(long long x) {
+    long long hx = Hash(x);
+    long long lhx = v[hx].size();
+    long long f = -1;
+    for (int i = 0; i < lhx; i++) {
+      if (v[hx][i] == x) {
+        f = i;
+        break;
+      }
+    }
+    return f;
+  }
+
+  void Insert(long long x) {
+    long long hx = Hash(x);
+    long long f = Find(x);
+    if (f == -1) {
+      v[hx].push_back(x);
+    }
+  }
+
+  void Erase(long long x) {
+    long long hx = Hash(x);
+    long long f = Find(x);
+    if (f != -1) {
+      v[hx][f] = v[hx].back();
+      v[hx].pop_back();
+    }
+  }
+};
+
+int main() {
+  long long q;
+  std::cin >> q;
+  Table t(cH);
+  for (int i = 0; i < q; ++i) {
+    char c;
+    long long x;
+    std::cin >> c;
+    std::cin >> x;
+    if (c == '+') {
+      t.Insert(x);
+    } else if (c == '?') {
+      long long k = t.Find(x);
+      if (k == -1) {
+        std::cout << "NO" << "\n";
+      } else {
+        std::cout << "YES" << "\n";
+      }
+    } else if (c == '-') {
+      t.Erase(x);
+    }
+  }
+  return 0;
+}
